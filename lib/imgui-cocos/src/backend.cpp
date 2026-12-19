@@ -367,11 +367,16 @@ void ImGuiCocos::newFrame() {
 		io.DeltaTime = 1.f / 60.f;
 	}
 
+#ifndef GEODE_IS_MOBILE
+	// Frostbyte patch: not on phones. There getMousePos() is never zero, so
+	// this would pin the pointer to a corner on every frame. Touches set the
+	// pointer instead (see hooks.cpp).
 	if (auto pos = geode::cocos::getMousePos(); !pos.isZero()) {
 		const auto mouse = cocosToFrame(pos);
 		io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
 		io.AddMousePosEvent(mouse.x, mouse.y);
 	}
+#endif
 
 	auto* kb = director->getKeyboardDispatcher();
 	io.KeyAlt = kb->getAltKeyPressed() || kb->getCommandKeyPressed(); // look
