@@ -1,0 +1,27 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+
+jobs:
+  build:
+    name: Android64
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
+        id: build
+        with:
+          target: Android64
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Frostbyte Menu Android64
+          path: ${{ steps.build.outputs.build-output }}
+          
