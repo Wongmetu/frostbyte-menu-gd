@@ -151,6 +151,22 @@ class $modify(FBPlayerObject, PlayerObject) {
 };
 
 // ---- Trails: never resume (No Trail) or never stop (Always Show Trail). ----
+#ifdef GEODE_IS_ANDROID
+// On Android, CCMotionStreak's resumeStroke and stopStroke are only a couple of
+// instructions long. A hook is bigger than that and overwrites the code next
+// to them, which crashed the game on startup. So hook the player's own
+// start/stop of the trail instead.
+class $modify(FBPlayerStreak, PlayerObject) {
+    void activateStreak() {
+        if (hacks::noTrail) return;
+        PlayerObject::activateStreak();
+    }
+    void deactivateStreak(bool stop) {
+        if (hacks::alwaysTrail) return;
+        PlayerObject::deactivateStreak(stop);
+    }
+};
+#else
 class $modify(FBMotionStreak, CCMotionStreak) {
     void resumeStroke() {
         if (hacks::noTrail) return;
@@ -161,6 +177,7 @@ class $modify(FBMotionStreak, CCMotionStreak) {
         CCMotionStreak::stopStroke();
     }
 };
+#endif
 
 // ---- Rainbow wave trail ----
 class $modify(FBHardStreak, HardStreak) {
