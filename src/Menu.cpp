@@ -19,7 +19,8 @@ namespace {
 #ifdef GEODE_IS_MOBILE
     // Round button that opens the menu on touch screens (there is no
     // keyboard to press Insert on). Hidden while the menu is open.
-    CCMenu* s_openMenu = nullptr;
+    // It is drawn and moved by FloatingButton, further down.
+    CCNode* s_openButton = nullptr;
 #endif
 
     // How big the menu is drawn. One ImGui unit is this many screen pixels.
@@ -49,7 +50,7 @@ namespace {
         // On a phone the menu takes every touch while it is open, so
         // tapping it never presses buttons in the game underneath.
         ImGuiCocos::get().setInputMode(open ? ImGuiCocos::InputMode::Blocking : ImGuiCocos::InputMode::Default);
-        if (s_openMenu) s_openMenu->setVisible(!open);
+        if (s_openButton) s_openButton->setVisible(!open);
 #else
         if (open) {
             PlatformToolbox::showCursor();
@@ -62,31 +63,142 @@ namespace {
     }
 
 #ifdef GEODE_IS_MOBILE
+    // The round button on the left. Tap it to open the menu, drag it to move
+    // it. Its size is the "button-scale" setting, and where you leave it is
+    // remembered.
+    class FloatingButton : public CCLayer {
+        CCNode* m_icon = nullptr;
+        float m_baseScale = 1.f;   // makes the picture about kSize points wide
+        float m_userScale = 1.f;   // the "button-scale" setting
+        bool m_pressed = false;
+        bool m_dragged = false;
+        CCPoint m_touchStart;
+        CCPoint m_grabOffset;
+
+        static constexpr float kSize = 44.f;
+
+        float radius() const {
+            // A little bigger than the picture, so it is easy to hit.
+            return kSize * m_userScale * 0.5f + 8.f;
+        }
+
+        void applyScale(float pressedFactor) {
+            m_icon->setScale(m_baseScale * m_userScale * pressedFactor);
+        }
+
+        CCPoint clampToScreen(CCPoint pos) const {
+            auto winSize = CCDirector::get()->getWinSize();
+            float r = kSize * m_userScale * 0.5f;
+            return {
+                std::clamp(pos.x, r, std::max(r, winSize.width - r)),
+                std::clamp(pos.y, r, std::max(r, winSize.height - r))
+            };
+        }
+
+        void savePosition() {
+            auto pos = this->getPosition();
+            Mod::get()->setSavedValue("button-x", pos.x);
+            Mod::get()->setSavedValue("button-y", pos.y);
+        }
+
+    public:
+        static FloatingButton* create() {
+            auto ret = new FloatingButton();
+            if (ret->init()) {
+                ret->autorelease();
+                return ret;
+            }
+            delete ret;
+            return nullptr;
+        }
+
+        bool init() override {
+            if (!CCLayer::init()) return false;
+
+            // The mod's logo. If it can't be loaded, fall back to a plain letter.
+            m_icon = CCSprite::create("logo.png"_spr);
+            if (!m_icon) {
+                m_icon = CCLabelBMFont::create("F", "bigFont.fnt");
+            }
+            m_baseScale = kSize / std::max(1.f, m_icon->getContentSize().height);
+            m_icon->setPosition({0.f, 0.f});
+            this->addChild(m_icon);
+
+            m_userScale = static_cast<float>(Mod::get()->getSettingValue<double>("button-scale"));
+            this->applyScale(1.f);
+
+            // Where it was left last time (or the left edge, a bit above the middle).
+            auto winSize = CCDirector::get()->getWinSize();
+            this->setPosition(this->clampToScreen({
+                Mod::get()->getSavedValue<float>("button-x", 30.f),
+                Mod::get()->getSavedValue<float>("button-y", winSize.height * 0.62f)
+            }));
+
+            // One finger at a time, above the game's own touches.
+            this->setTouchMode(kCCTouchesOneByOne);
+            this->setTouchPriority(-512);
+            this->setTouchEnabled(true);
+            return true;
+        }
+
+        void setUserScale(float scale) {
+            m_userScale = std::clamp(scale, 0.3f, 3.f);
+            this->applyScale(1.f);
+            this->setPosition(this->clampToScreen(this->getPosition()));
+        }
+
+        bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+            if (!this->isVisible() || s_menuOpen) return false;
+            auto location = touch->getLocation();
+            if (ccpDistance(location, this->getPosition()) > this->radius()) return false;
+            m_pressed = true;
+            m_dragged = false;
+            m_touchStart = location;
+            m_grabOffset = this->getPosition() - location;
+            this->applyScale(0.9f);
+            return true;
+        }
+
+        void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+            if (!m_pressed) return;
+            auto location = touch->getLocation();
+            // A small wobble of the finger still counts as a tap.
+            if (!m_dragged && ccpDistance(location, m_touchStart) > 10.f) {
+                m_dragged = true;
+            }
+            if (m_dragged) {
+                this->setPosition(this->clampToScreen(location + m_grabOffset));
+            }
+        }
+
+        void ccTouchEnded(CCTouch*, CCEvent*) override {
+            if (!m_pressed) return;
+            m_pressed = false;
+            this->applyScale(1.f);
+            if (m_dragged) {
+                this->savePosition();
+            }
+            else {
+                setMenuOpen(true);
+            }
+        }
+
+        void ccTouchCancelled(CCTouch*, CCEvent*) override {
+            if (!m_pressed) return;
+            m_pressed = false;
+            this->applyScale(1.f);
+            if (m_dragged) this->savePosition();
+        }
+    };
+
     void makeOpenButton() {
-        if (s_openMenu) return;
-
-        // The mod's logo. If it can't be loaded, fall back to a plain letter.
-        CCNode* icon = CCSprite::create("logo.png"_spr);
-        if (icon) {
-            icon->setScale(44.f / icon->getContentSize().height);
-        }
-        else {
-            auto label = CCLabelBMFont::create("F", "bigFont.fnt");
-            label->setScale(1.f);
-            icon = label;
-        }
-        auto button = CCMenuItemExt::createSpriteExtra(icon, [](CCMenuItemSpriteExtra*) {
-            setMenuOpen(true);
-        });
-
-        auto winSize = CCDirector::get()->getWinSize();
-        s_openMenu = CCMenu::create();
-        s_openMenu->setID("open-button"_spr);
-        s_openMenu->setPosition({0.f, 0.f});
-        button->setPosition({30.f, winSize.height * 0.62f});
-        s_openMenu->addChild(button);
-        s_openMenu->setVisible(!s_menuOpen);
-        OverlayManager::get()->addChild(s_openMenu, 900);
+        if (s_openButton) return;
+        auto button = FloatingButton::create();
+        if (!button) return;
+        button->setID("open-button"_spr);
+        button->setVisible(!s_menuOpen);
+        OverlayManager::get()->addChild(button, 900);
+        s_openButton = button;
     }
 #endif
 
@@ -180,6 +292,14 @@ $on_mod(Loaded) {
             static ui::Host const host = makeHost();
             ui::draw(host);
         });
+
+#ifdef GEODE_IS_MOBILE
+    listenForSettingChanges<double>("button-scale", [](double scale) {
+        if (s_openButton) {
+            static_cast<FloatingButton*>(s_openButton)->setUserScale(static_cast<float>(scale));
+        }
+    });
+#endif
 
     listenForKeybindSettingPresses("toggle-menu", [](Keybind const&, bool down, bool repeat, double) {
         if (down && !repeat && ImGuiCocos::get().isInitialized()) {
