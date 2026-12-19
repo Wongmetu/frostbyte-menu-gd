@@ -1,14 +1,18 @@
 {
 	"geode": "6.1.0",
 	"gd": {
-		"win": "2.2091"
+		"win": "2.2091",
+		"android": "2.2091"
 	},
 	"id": "chris.hack-panel",
 	"name": "Frostbyte Menu",
 	"version": "v1.0.0",
 	"developer": "chris",
 	"description": "An in-game hack menu with noclip, speedhack, hitboxes and more. Made with AI assistance.",
-	"tags": ["utility", "gameplay"],
+	"tags": [
+		"utility",
+		"gameplay"
+	],
 	"settings": {
 		"toggle-menu": {
 			"type": "keybind",
@@ -16,6 +20,14 @@
 			"description": "Key that shows or hides the hack menu.",
 			"default": "Insert",
 			"category": "universal"
+		},
+		"ui-scale": {
+			"type": "float",
+			"name": "Menu size",
+			"description": "How big the menu is drawn. 0 picks a size that fits your screen.",
+			"default": 0,
+			"min": 0,
+			"max": 4
 		}
 	}
 }

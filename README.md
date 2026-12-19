@@ -1,7 +1,8 @@
 # Frostbyte Menu
 
-A frosted-glass ImGui hack menu for Geometry Dash 2.2091 (Windows), built as a
-[Geode](https://geode-sdk.org) 6.1.0 mod. Press **Insert** in game to open it.
+A frosted-glass hack menu for Geometry Dash 2.2091 (Windows and Android), built
+as a [Geode](https://geode-sdk.org) 6.1.0 mod. On Windows press **Insert** in
+game to open it. On Android tap the round button on the left side of the screen.
 
 ![Player tab](preview/shots/tab2.png)
 
@@ -47,6 +48,18 @@ Each release has two files. Install one of them, not both (they share a mod ID).
   hitboxes, hitboxes on death, hitborders, unlock FPS, music speed sync, pitch shift, solid
   wave trail and practice coins.
 
+## Android
+
+Same menu, drawn bigger so it's easy to use with a finger.
+
+- Tap the round button on the left to open the menu, and the X in the corner to close it
+- The menu size fits your screen on its own, and you can change it in the mod's settings
+- Drag the wide bar on the right side to scroll a tab
+- Lock cursor does nothing on Android, and there is no Open folder button for macros
+- Only the Full version is built for Android
+
+Like the rest of the mod, the Android version hasn't been tested much in game yet.
+
 ## Building
 
 Needs the [Geode CLI and SDK](https://docs.geode-sdk.org/getting-started/geode-cli).
@@ -65,6 +78,9 @@ For Lite, build in a separate folder:
 cmake -S . -B build-lite -DFROSTBYTE_LITE=ON
 cmake --build build-lite --config RelWithDebInfo
 ```
+
+The Android file is built by GitHub Actions: push to your fork, open the Actions
+tab and download the file from the finished run.
 
 ### Preview app
 
