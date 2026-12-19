@@ -222,7 +222,16 @@ class $modify(ImGuiCocosCCTouchDispatcher, CCTouchDispatcher) {
 		if (!touch) return CCTouchDispatcher::touches(touches, event, type);
 
 		// add mouse source events, so imgui can handle touches right
+#ifdef GEODE_IS_MOBILE
+		// Frostbyte patch: on phones getMousePos() is never zero (it gives the
+		// top-left corner, or the last scroll position), so the check below
+		// skipped every touch and the menu could not be clicked. On a touch
+		// screen the touch itself is always the pointer. (Only while the menu
+		// is showing, so nothing piles up while it is hidden.)
+		if (ImGuiCocos::get().isVisible()) {
+#else
 		if (geode::cocos::getMousePos().isZero()) {
+#endif
 			// touch->getLocation() can be different from geode::cocos::getMousePos()!
 			const auto pos = ImGuiCocos::cocosToFrame(touch->getLocation());
 			io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
@@ -236,6 +245,11 @@ class $modify(ImGuiCocosCCTouchDispatcher, CCTouchDispatcher) {
 			} else if (type == CCTOUCHENDED || type == CCTOUCHCANCELLED) {
 				io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
 				io.AddMouseButtonEvent(0, false);
+#ifdef GEODE_IS_MOBILE
+				// Finger lifted: nothing is hovered any more (otherwise the
+				// last thing touched stays highlighted).
+				io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+#endif
 			}
 			if (type == CCTOUCHMOVED) {
 				CCTouchDispatcher::touches(touches, event, CCTOUCHCANCELLED);
