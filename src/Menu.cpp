@@ -3,7 +3,7 @@
 #include "macro/Macro.hpp"
 #include "ui/MenuUI.hpp"
 
-#include <Geode/ui/BasedButtonSprite.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/ui/OverlayManager.hpp>
 #include <imgui-cocos.hpp>
 
@@ -65,10 +65,17 @@ namespace {
     void makeOpenButton() {
         if (s_openMenu) return;
 
-        auto label = CCLabelBMFont::create("F", "bigFont.fnt");
-        auto sprite = CircleButtonSprite::create(label, CircleBaseColor::Cyan, CircleBaseSize::Small);
-        sprite->setScale(0.85f);
-        auto button = CCMenuItemExt::createSpriteExtra(sprite, [](CCMenuItemSpriteExtra*) {
+        // The mod's logo. If it can't be loaded, fall back to a plain letter.
+        CCNode* icon = CCSprite::create("logo.png"_spr);
+        if (icon) {
+            icon->setScale(44.f / icon->getContentSize().height);
+        }
+        else {
+            auto label = CCLabelBMFont::create("F", "bigFont.fnt");
+            label->setScale(1.f);
+            icon = label;
+        }
+        auto button = CCMenuItemExt::createSpriteExtra(icon, [](CCMenuItemSpriteExtra*) {
             setMenuOpen(true);
         });
 
@@ -76,7 +83,7 @@ namespace {
         s_openMenu = CCMenu::create();
         s_openMenu->setID("open-button"_spr);
         s_openMenu->setPosition({0.f, 0.f});
-        button->setPosition({24.f, winSize.height * 0.62f});
+        button->setPosition({30.f, winSize.height * 0.62f});
         s_openMenu->addChild(button);
         s_openMenu->setVisible(!s_menuOpen);
         OverlayManager::get()->addChild(s_openMenu, 900);
@@ -174,13 +181,21 @@ $on_mod(Loaded) {
             ui::draw(host);
         });
 
-#ifdef GEODE_IS_MOBILE
-    makeOpenButton();
-#endif
-
     listenForKeybindSettingPresses("toggle-menu", [](Keybind const&, bool down, bool repeat, double) {
         if (down && !repeat && ImGuiCocos::get().isInitialized()) {
             setMenuOpen(!s_menuOpen);
         }
     });
 }
+
+#ifdef GEODE_IS_MOBILE
+// The button is made once the main menu shows up, when GD's textures are
+// loaded. (Making it when the mod loads is too early to find any picture.)
+class $modify(FBMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        makeOpenButton();
+        return true;
+    }
+};
+#endif
