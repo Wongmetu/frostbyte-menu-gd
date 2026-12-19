@@ -29,5 +29,10 @@
 			"min": 0,
 			"max": 4
 		}
+	},
+	"resources": {
+		"sprites": [
+			"logo.png"
+		]
 	}
 }
