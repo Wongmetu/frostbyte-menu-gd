@@ -12,6 +12,7 @@
 #include <cmath>
 #include <string>
 #include <filesystem>
+#include <initializer_list>
 
 // The hack menu's look and layout. Tabs on the left, the selected tab's
 // options on the right, all over a blur of whatever is behind the window.
@@ -74,6 +75,19 @@ namespace {
         if (std::filesystem::exists(dir / "seguisb.ttf")) {
             s_bold = io.Fonts->AddFontFromFileTTF((dir / "seguisb.ttf").string().c_str(), 17.f);
         }
+#elif defined(__ANDROID__)
+        // Android ships Roboto in /system/fonts. Use the first one that exists.
+        auto load = [&io](std::initializer_list<char const*> names) -> ImFont* {
+            for (auto name : names) {
+                std::string path = std::string("/system/fonts/") + name;
+                std::error_code ec;
+                if (!std::filesystem::exists(path, ec)) continue;
+                if (auto* font = io.Fonts->AddFontFromFileTTF(path.c_str(), 17.f)) return font;
+            }
+            return nullptr;
+        };
+        s_font = load({"Roboto-Regular.ttf", "RobotoStatic-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf"});
+        s_bold = load({"Roboto-Medium.ttf", "RobotoStatic-Medium.ttf", "Roboto-Bold.ttf", "NotoSans-Bold.ttf", "DroidSans-Bold.ttf"});
 #endif
         if (!s_font) s_font = io.Fonts->AddFontDefault();
         if (!s_bold) s_bold = s_font;
@@ -96,6 +110,13 @@ namespace {
         style.ItemSpacing = {10.f, 8.f};
         style.GrabMinSize = 14.f;
         style.ScrollbarSize = 10.f;
+#ifdef __ANDROID__
+        // Fingers are bigger than a mouse cursor: a wide scrollbar to drag,
+        // a fatter slider handle, and some slack around every widget.
+        style.ScrollbarSize = 26.f;
+        style.GrabMinSize = 24.f;
+        style.TouchExtraPadding = {6.f, 6.f};
+#endif
 
         auto* c = style.Colors;
         c[ImGuiCol_Text]              = kText;
