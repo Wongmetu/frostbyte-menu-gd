@@ -3,20 +3,54 @@
 #include "macro/Macro.hpp"
 #include "ui/MenuUI.hpp"
 
+#include <Geode/ui/BasedButtonSprite.hpp>
+#include <Geode/ui/OverlayManager.hpp>
 #include <imgui-cocos.hpp>
 
 using namespace geode::prelude;
 
-// Connects the menu (src/ui/MenuUI.cpp) to GD: opening it with the keybind,
-// saving values, the background blur and the mouse cursor.
+// Connects the menu (src/ui/MenuUI.cpp) to GD: opening it with the keybind
+// (or the floating button on phones), saving values, the background blur,
+// the UI size and the mouse cursor.
 
 namespace {
     bool s_menuOpen = false;
+
+#ifdef GEODE_IS_MOBILE
+    // Round button that opens the menu on touch screens (there is no
+    // keyboard to press Insert on). Hidden while the menu is open.
+    CCMenu* s_openMenu = nullptr;
+#endif
+
+    // How big the menu is drawn. One ImGui unit is this many screen pixels.
+    // The "ui-scale" setting wins when it is above 0. Otherwise phones get a
+    // size based on screen height (the menu is laid out for about 600 units
+    // of height), and desktop stays at 1.
+    float computeUIScale() {
+        double custom = Mod::get()->getSettingValue<double>("ui-scale");
+        if (custom > 0.0) {
+            return static_cast<float>(std::clamp(custom, 0.5, 6.0));
+        }
+#ifdef GEODE_IS_MOBILE
+        auto* view = CCDirector::get()->getOpenGLView();
+        if (!view) return 1.f;
+        auto frame = view->getFrameSize() * utils::getDisplayFactor();
+        return std::clamp(frame.height / 600.f, 1.f, 4.f);
+#else
+        return 1.f;
+#endif
+    }
 
     void setMenuOpen(bool open) {
         s_menuOpen = open;
         hacks::menuOpen = open;
         ImGuiCocos::get().setVisible(open);
+#ifdef GEODE_IS_MOBILE
+        // On a phone the menu takes every touch while it is open, so
+        // tapping it never presses buttons in the game underneath.
+        ImGuiCocos::get().setInputMode(open ? ImGuiCocos::InputMode::Blocking : ImGuiCocos::InputMode::Default);
+        if (s_openMenu) s_openMenu->setVisible(!open);
+#else
         if (open) {
             PlatformToolbox::showCursor();
         }
@@ -24,7 +58,30 @@ namespace {
             // Back in an unpaused level: hide the cursor again.
             PlatformToolbox::hideCursor();
         }
+#endif
     }
+
+#ifdef GEODE_IS_MOBILE
+    void makeOpenButton() {
+        if (s_openMenu) return;
+
+        auto label = CCLabelBMFont::create("F", "bigFont.fnt");
+        auto sprite = CircleButtonSprite::create(label, CircleBaseColor::Cyan, CircleBaseSize::Small);
+        sprite->setScale(0.85f);
+        auto button = CCMenuItemExt::createSpriteExtra(sprite, [](CCMenuItemSpriteExtra*) {
+            setMenuOpen(true);
+        });
+
+        auto winSize = CCDirector::get()->getWinSize();
+        s_openMenu = CCMenu::create();
+        s_openMenu->setID("open-button"_spr);
+        s_openMenu->setPosition({0.f, 0.f});
+        button->setPosition({24.f, winSize.height * 0.62f});
+        s_openMenu->addChild(button);
+        s_openMenu->setVisible(!s_menuOpen);
+        OverlayManager::get()->addChild(s_openMenu, 900);
+    }
+#endif
 
     ui::MacroHost makeMacroHost() {
         ui::MacroHost m;
@@ -40,7 +97,10 @@ namespace {
         m.save = [](char const* name) { return macro::save(name); };
         m.load = [](char const* name) { return macro::load(name); };
         m.remove = [](char const* name) { return macro::remove(name); };
+#ifndef GEODE_IS_MOBILE
+        // No file manager to open from inside the game on a phone.
         m.openFolder = [] { macro::openFolder(); };
+#endif
         m.message = [] { return macro::message().c_str(); };
         return m;
     }
@@ -89,11 +149,20 @@ $on_mod(Loaded) {
             ui::loadFonts();
             ui::applyStyle();
             blur::reset();
+#ifdef GEODE_IS_MOBILE
+            // The menu takes all touches while it is open.
+            ImGuiCocos::get().setInputMode(
+                s_menuOpen ? ImGuiCocos::InputMode::Blocking : ImGuiCocos::InputMode::Default
+            );
+#else
             // Clicks outside the menu go through to the game.
             ImGuiCocos::get().setInputMode(ImGuiCocos::InputMode::Default);
+#endif
             ImGuiCocos::get().setVisible(s_menuOpen);
         })
         .setPreDrawCall([] {
+            // Runs before ImGui starts its frame, so the new size is used at once.
+            ImGuiCocos::get().setUIScale(computeUIScale());
 #ifndef FROSTBYTE_LITE
             if (s_menuOpen && ImGuiCocos::get().isInitialized()) {
                 blur::capture();
@@ -104,6 +173,10 @@ $on_mod(Loaded) {
             static ui::Host const host = makeHost();
             ui::draw(host);
         });
+
+#ifdef GEODE_IS_MOBILE
+    makeOpenButton();
+#endif
 
     listenForKeybindSettingPresses("toggle-menu", [](Keybind const&, bool down, bool repeat, double) {
         if (down && !repeat && ImGuiCocos::get().isInitialized()) {

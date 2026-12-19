@@ -22,6 +22,13 @@ void main() {
 )";
 
     char const* kDown = R"(
+#ifdef GL_ES
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#endif
 uniform sampler2D u_tex;
 uniform vec2 u_halfPixel;
 uniform float u_offset;
@@ -38,6 +45,13 @@ void main() {
 )";
 
     char const* kUp = R"(
+#ifdef GL_ES
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#endif
 uniform sampler2D u_tex;
 uniform vec2 u_halfPixel;
 uniform float u_offset;
