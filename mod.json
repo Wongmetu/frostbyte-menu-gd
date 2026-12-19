@@ -28,6 +28,14 @@
 			"default": 0,
 			"min": 0,
 			"max": 4
+		},
+		"button-scale": {
+			"type": "float",
+			"name": "Pop up size",
+			"description": "How big the round button that opens the menu is (Android). Drag the button to move it.",
+			"default": 1,
+			"min": 0.3,
+			"max": 3
 		}
 	},
 	"resources": {
